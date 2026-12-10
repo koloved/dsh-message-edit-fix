@@ -11,9 +11,9 @@ import type { MessageEditFace } from './controller.ts'
 import styles from './InlineMessageEdit.module.css'
 
 const BLOCK_TITLE: Record<EditableMessageBlock['kind'], string> = {
-  user: '编辑用户消息',
-  'assistant.reasoning': '编辑助手思考',
-  'assistant.response': '编辑助手回复',
+  user: 'Edit user message',
+  'assistant.reasoning': 'Edit assistant reasoning',
+  'assistant.response': 'Edit assistant response',
 }
 
 const STYLE = {
@@ -48,7 +48,7 @@ function svgIcon(path: string): SVGSVGElement {
 }
 
 function blockTitle(kind: EditableMessageBlock['kind']): string {
-  return BLOCK_TITLE[kind] ?? '编辑消息'
+  return BLOCK_TITLE[kind] ?? 'Edit message'
 }
 
 type OverlayCleanup = () => void
@@ -72,9 +72,9 @@ function mountEditor(
   const footer = document.createElement('div')
   footer.className = STYLE.footer
   const save = document.createElement('button')
-  save.textContent = '保存'
+  save.textContent = 'Save'
   const cancel = document.createElement('button')
-  cancel.textContent = '取消'
+  cancel.textContent = 'Cancel'
   footer.append(save, cancel)
   panel.append(title, input, footer)
   overlay.appendChild(panel)
@@ -123,21 +123,21 @@ function mountPicker(
   panel.className = STYLE.panel
   const title = document.createElement('div')
   title.className = STYLE.title
-  title.textContent = blocks.some(block => block.kind === 'user') ? '编辑消息' : '编辑助手消息'
+  title.textContent = blocks.some(block => block.kind === 'user') ? 'Edit message' : 'Edit assistant message'
   const picker = document.createElement('div')
   picker.className = STYLE.picker
   const itemListeners: Array<{ item: HTMLButtonElement; listener: () => void }> = []
   for (const block of blocks) {
     const item = document.createElement('button')
     item.className = STYLE.pickerItem
-    item.textContent = `${blockTitle(block.kind)}：${block.text.slice(0, 24)}${block.text.length > 24 ? '…' : ''}`
+    item.textContent = `${blockTitle(block.kind)}: ${block.text.slice(0, 24)}${block.text.length > 24 ? '…' : ''}`
     const listener = (): void => { select(block) }
     item.addEventListener('click', listener)
     itemListeners.push({ item, listener })
     picker.appendChild(item)
   }
   const cancel = document.createElement('button')
-  cancel.textContent = '取消'
+  cancel.textContent = 'Cancel'
   cancel.className = STYLE.pickerItemActive
   const cancelPicker = (): void => { close() }
   cancel.addEventListener('click', cancelPicker)
@@ -240,8 +240,8 @@ export function InlineMessageEdit({
 
         const editButton = document.createElement('button')
         editButton.className = STYLE.iconButton
-        editButton.setAttribute('aria-label', '编辑消息')
-        editButton.title = '编辑消息'
+        editButton.setAttribute('aria-label', 'Edit message')
+        editButton.title = 'Edit message'
         editButton.appendChild(svgIcon(EDIT_PATH))
         const editMessage = (): void => {
           if (blocks.length === 1 && blocks[0] !== undefined) overlays.editBlock(blocks[0])
@@ -251,8 +251,8 @@ export function InlineMessageEdit({
 
         const retryButton = document.createElement('button')
         retryButton.className = STYLE.iconButton
-        retryButton.setAttribute('aria-label', '重试此回合')
-        retryButton.title = '重试此回合'
+        retryButton.setAttribute('aria-label', 'Retry this turn')
+        retryButton.title = 'Retry this turn'
         retryButton.appendChild(svgIcon(REFRESH_PATH))
         const turn = blocks[0]?.turn
         const retryTurn = (): void => {

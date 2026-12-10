@@ -50,29 +50,29 @@ function messageOf(error: unknown): string {
 
 function objectValue(value: unknown, label: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new TypeError(`${label} 不是对象`)
+    throw new TypeError(`${label} is not an object`)
   }
   return value as Record<string, unknown>
 }
 
 function stringValue(value: unknown, label: string): string {
-  if (typeof value !== 'string') throw new TypeError(`${label} 不是字符串`)
+  if (typeof value !== 'string') throw new TypeError(`${label} is not a string`)
   return value
 }
 
 function numberValue(value: unknown, label: string): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) throw new TypeError(`${label} 不是数字`)
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new TypeError(`${label} is not a number`)
   return value
 }
 
 function booleanValue(value: unknown, label: string): boolean {
-  if (typeof value !== 'boolean') throw new TypeError(`${label} 不是布尔值`)
+  if (typeof value !== 'boolean') throw new TypeError(`${label} is not a boolean`)
   return value
 }
 
 function blockKind(value: unknown): EditableBlockKind {
   if (value !== 'user' && value !== 'assistant.reasoning' && value !== 'assistant.response') {
-    throw new TypeError('消息块类型无效')
+    throw new TypeError('Invalid message block kind')
   }
   return value
 }
@@ -80,30 +80,30 @@ function blockKind(value: unknown): EditableBlockKind {
 function decodeMessage(value: unknown, index: number): EditableMessageBlock {
   const row = objectValue(value, `messages[${String(index)}]`)
   return {
-    key: stringValue(row['key'], '消息 key'),
-    turn: numberValue(row['turn'], '消息 turn'),
-    eventSeq: numberValue(row['eventSeq'], '消息 eventSeq'),
-    blockIndex: numberValue(row['blockIndex'], '消息 blockIndex'),
+    key: stringValue(row['key'], 'message key'),
+    turn: numberValue(row['turn'], 'message turn'),
+    eventSeq: numberValue(row['eventSeq'], 'message eventSeq'),
+    blockIndex: numberValue(row['blockIndex'], 'message blockIndex'),
     kind: blockKind(row['kind']),
-    text: stringValue(row['text'], '消息 text'),
-    time: numberValue(row['time'], '消息 time'),
+    text: stringValue(row['text'], 'message text'),
+    time: numberValue(row['time'], 'message time'),
   }
 }
 
 function decodeRetryable(value: unknown, index: number): RetryableTurn {
   const row = objectValue(value, `retryableTurns[${String(index)}]`)
   return {
-    turn: numberValue(row['turn'], '回合 turn'),
-    userEventSeq: numberValue(row['userEventSeq'], '回合 userEventSeq'),
-    preview: stringValue(row['preview'], '回合 preview'),
-    time: numberValue(row['time'], '回合 time'),
+    turn: numberValue(row['turn'], 'turn'),
+    userEventSeq: numberValue(row['userEventSeq'], 'turn userEventSeq'),
+    preview: stringValue(row['preview'], 'turn preview'),
+    time: numberValue(row['time'], 'turn time'),
   }
 }
 
 function optionalOperation(value: unknown): VersionOperation | undefined {
   if (value === undefined) return undefined
   if (value === 'edit' || value === 'reroll' || value === 'retry') return value
-  throw new TypeError('版本 operation 无效')
+  throw new TypeError('Invalid version operation')
 }
 
 function decodeVersion(value: unknown, index: number): VersionSummary {
@@ -111,35 +111,35 @@ function decodeVersion(value: unknown, index: number): VersionSummary {
   const operation = optionalOperation(row['operation'])
   const cascade = row['cascade']
   if (cascade !== undefined && cascade !== 'truncate' && cascade !== 'preserve') {
-    throw new TypeError('版本 cascade 无效')
+    throw new TypeError('Invalid version cascade')
   }
   const kind = row['blockKind'] === undefined ? undefined : blockKind(row['blockKind'])
   return {
-    sessionId: stringValue(row['sessionId'], '版本 sessionId'),
+    sessionId: stringValue(row['sessionId'], 'version sessionId'),
     ...row['parentSessionId'] === undefined
       ? {}
-      : { parentSessionId: stringValue(row['parentSessionId'], '版本 parentSessionId') },
+      : { parentSessionId: stringValue(row['parentSessionId'], 'version parentSessionId') },
     ...row['effectId'] === undefined
       ? {}
-      : { effectId: stringValue(row['effectId'], '版本 effectId') },
+      : { effectId: stringValue(row['effectId'], 'version effectId') },
     ...row['inverseSessionId'] === undefined
       ? {}
-      : { inverseSessionId: stringValue(row['inverseSessionId'], '版本 inverseSessionId') },
-    createdAt: numberValue(row['createdAt'], '版本 createdAt'),
-    depth: numberValue(row['depth'], '版本 depth'),
-    current: booleanValue(row['current'], '版本 current'),
-    onCurrentEffectPath: booleanValue(row['onCurrentEffectPath'], '版本 onCurrentEffectPath'),
+      : { inverseSessionId: stringValue(row['inverseSessionId'], 'version inverseSessionId') },
+    createdAt: numberValue(row['createdAt'], 'version createdAt'),
+    depth: numberValue(row['depth'], 'version depth'),
+    current: booleanValue(row['current'], 'version current'),
+    onCurrentEffectPath: booleanValue(row['onCurrentEffectPath'], 'version onCurrentEffectPath'),
     ...operation === undefined ? {} : { operation },
     ...cascade === undefined ? {} : { cascade },
-    ...row['targetTurn'] === undefined ? {} : { targetTurn: numberValue(row['targetTurn'], '版本 targetTurn') },
+    ...row['targetTurn'] === undefined ? {} : { targetTurn: numberValue(row['targetTurn'], 'version targetTurn') },
     ...kind === undefined ? {} : { blockKind: kind },
-    ...row['before'] === undefined ? {} : { before: stringValue(row['before'], '版本 before') },
-    ...row['after'] === undefined ? {} : { after: stringValue(row['after'], '版本 after') },
+    ...row['before'] === undefined ? {} : { before: stringValue(row['before'], 'version before') },
+    ...row['after'] === undefined ? {} : { after: stringValue(row['after'], 'version after') },
   }
 }
 
 function arrayValue(value: unknown, label: string): unknown[] {
-  if (!Array.isArray(value)) throw new TypeError(`${label} 不是数组`)
+  if (!Array.isArray(value)) throw new TypeError(`${label} is not an array`)
   return value
 }
 
@@ -148,7 +148,7 @@ function stringArray(value: unknown, label: string): string[] {
 }
 
 function decodeTimeline(value: unknown): MessageEditTimeline {
-  const data = objectValue(value, 'Timeline 响应')
+  const data = objectValue(value, 'Timeline response')
   return {
     sessionId: stringValue(data['sessionId'], 'Timeline sessionId'),
     messages: arrayValue(data['messages'], 'Timeline messages').map(decodeMessage),
@@ -160,18 +160,18 @@ function decodeTimeline(value: unknown): MessageEditTimeline {
 }
 
 function decodeOperationResult(value: unknown): MessageEditOperationResult {
-  const data = objectValue(value, '操作响应')
+  const data = objectValue(value, 'operation response')
   return {
-    sessionId: stringValue(data['sessionId'], '操作 sessionId'),
-    queuedTurns: numberValue(data['queuedTurns'], '操作 queuedTurns'),
+    sessionId: stringValue(data['sessionId'], 'operation sessionId'),
+    queuedTurns: numberValue(data['queuedTurns'], 'operation queuedTurns'),
   }
 }
 
 async function responseValue(response: Response): Promise<unknown> {
   const value = await response.json() as unknown
   if (response.ok) return value
-  const error = objectValue(value, '错误响应')['error']
-  throw new Error(typeof error === 'string' ? error : `请求失败：HTTP ${String(response.status)}`)
+  const error = objectValue(value, 'error response')['error']
+  throw new Error(typeof error === 'string' ? error : `Request failed: HTTP ${String(response.status)}`)
 }
 
 function conversationRevision(snapshot: ConversationSnapshot): string {

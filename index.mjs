@@ -6,8 +6,10 @@ const MESSAGE_EDIT_VIEW_ORDER = 15;
 /** Current durable event schema for structurally paired version effects. */
 const MESSAGE_EDIT_VERSION_SCHEMA = 2;
 /**
- * 分支版本默认「归档」，从而不出现在会话列表里——用户想要的是「一份对话 + 可切换的版本」，
- * 而不是每编辑一次就在侧边栏多出一个同名会话。设为 false 可恢复成「每个分支都是一个独立会话」。
+ * Version branches are archived by default so they do not show up in the
+ * session list — what the user wants is "one conversation + switchable
+ * versions", not a same-named session added to the sidebar on every edit.
+ * Set to false to restore "every branch is its own session".
  */
 const PARK_VERSION_BRANCHES = true;
 //#endregion
@@ -52,7 +54,7 @@ function cloneUser(message, content = structuredClone(message.content)) {
 }
 function replaceTextBlock(content, blockIndex, text) {
 	const block = content[blockIndex];
-	if (!isTextualBlock(block)) throw new Error("所选内容块不是可编辑文本。");
+	if (!isTextualBlock(block)) throw new Error("The selected content block is not editable text.");
 	return content.map((candidate, index) => index === blockIndex ? {
 		...candidate,
 		text
@@ -167,12 +169,12 @@ function assistantReplacement(event, blockIndex, text) {
 function editPlan(operation, turns, events) {
 	const turnIndex = turns.findIndex((turn) => operation.eventSeq > turn.startSeq && operation.eventSeq < turn.endSeq);
 	const turn = turns[turnIndex];
-	if (turn === void 0) throw new Error("所选消息不属于已落定回合。");
+	if (turn === void 0) throw new Error("The selected message does not belong to a settled turn.");
 	const event = turn.user?.seq === operation.eventSeq ? turn.user : turn.assistants.find((candidate) => candidate.seq === operation.eventSeq);
-	if (event === void 0) throw new Error("所选消息不存在或不可编辑。");
+	if (event === void 0) throw new Error("The selected message does not exist or is not editable.");
 	if (event.type === "user/message") {
 		const before = event.data.content[operation.blockIndex];
-		if (before?.type !== "text") throw new Error("所选用户消息块不是文本。");
+		if (before?.type !== "text") throw new Error("The selected user message block is not text.");
 		const edited = cloneUser(event.data, replaceTextBlock(event.data.content, operation.blockIndex, operation.text));
 		const later = operation.cascade === "preserve" ? downstreamUsers(turns, turnIndex + 1) : [];
 		return {
@@ -191,9 +193,9 @@ function editPlan(operation, turns, events) {
 		};
 	}
 	const before = event.data.message.content[operation.blockIndex];
-	if (!isTextualBlock(before)) throw new Error("所选助手消息块不是文本或思考。");
+	if (!isTextualBlock(before)) throw new Error("The selected assistant message block is not text or reasoning.");
 	const blockKind = before.type === "reasoning" ? "assistant.reasoning" : "assistant.response";
-	if (turn.user === void 0) throw new Error("所选助手消息没有可重建的用户输入。");
+	if (turn.user === void 0) throw new Error("The selected assistant message has no user input to rebuild.");
 	return {
 		boundary: queuedInputBoundary(events, turn),
 		version: pairVersionEffect(operation.sessionId, {
@@ -217,7 +219,7 @@ function editPlan(operation, turns, events) {
 function retryPlan(sessionId, turnNumber, cascade, turns, events) {
 	const turnIndex = turns.findIndex((turn) => turn.turn === turnNumber);
 	const turn = turns[turnIndex];
-	if (turn?.user === void 0) throw new Error("所选回合没有可重放的用户输入。");
+	if (turn?.user === void 0) throw new Error("The selected turn has no user input to replay.");
 	return {
 		boundary: queuedInputBoundary(events, turn),
 		version: pairVersionEffect(sessionId, {
@@ -246,7 +248,7 @@ function rerollPlan(sessionId, turns, events) {
 			queuedUsers: [cloneUser(turn.user.data)]
 		};
 	}
-	throw new Error("当前会话没有可重生成的已落定助手回复。");
+	throw new Error("The current conversation has no settled assistant reply to regenerate.");
 }
 function planOperation(operation, events) {
 	const turns = closedTurns(events);
@@ -260,7 +262,7 @@ function agentOptions(events, fallback) {
 	const config = events.findLast((event) => event.type === "request/header")?.data.header.config;
 	const provider = config?.provider ?? fallback?.provider;
 	const model = config?.model ?? fallback?.model;
-	if (provider === void 0 || provider.length === 0 || model === void 0 || model.length === 0) throw new Error("无法从会话历史解析模型路由。");
+	if (provider === void 0 || provider.length === 0 || model === void 0 || model.length === 0) throw new Error("Cannot resolve the model route from the session history.");
 	const maxTokens = config?.maxTokens ?? fallback?.maxTokens;
 	return {
 		provider,
@@ -286,7 +288,7 @@ function inheritedSeed(sourceEvents, boundary) {
 	let cutTime = Date.now();
 	if (boundary !== -1) {
 		const boundaryEvent = sourceEvents[boundary];
-		if (boundaryEvent === void 0 || boundaryEvent.seq !== boundary) throw new Error("分支边界不是连续会话事件。");
+		if (boundaryEvent === void 0 || boundaryEvent.seq !== boundary) throw new Error("The branch boundary is not a contiguous session event.");
 		cutTime = boundaryEvent.time;
 	}
 	prefix.push({
@@ -396,12 +398,15 @@ function sourceWorkspace(ctx, sessionId) {
 }
 
 /**
- * 版本分支不应当出现在会话列表里（用户看到的是「一份对话」而不是「一堆被切开的对话」）。
- * DSH 侧边栏按 workspace 成员列会话，`archiveSession` 是唯一既能隐去行、又不改会话身份的手段；
- * 归档的会话仍可被 ←/→ 打开（`uiWorkspace.openSession` 不校验归档状态）。
- * 归档可能因为会话正在跑回合而被拒绝（WorkspaceSessionActivityError），这里一律尽力而为。
- * 只处理「由本插件 fork 出来的版本」（自身事件里有 `message-edit/version`），
- * 不动 DSH 原生 fork 出来的会话。
+ * Version branches of this plugin should not appear in the session list
+ * (the user sees "one conversation", not "a pile of cut-open conversations").
+ * The DSH sidebar lists sessions by workspace membership, and `archiveSession`
+ * is the only way to hide the row without changing session identity;
+ * archived sessions can still be opened with ←/→ (`uiWorkspace.openSession`
+ * does not check archive state). Archiving can be refused while a session is
+ * running a turn (WorkspaceSessionActivityError); here we always best-effort.
+ * Only branches forked by this plugin (own events carry `message-edit/version`)
+ * are touched; sessions forked natively by DSH are left alone.
  */
 async function parkVersion(ctx, sessionId) {
 	try {
@@ -417,7 +422,7 @@ async function isVersionBranch(ctx, sessionId) {
 	}
 }
 
-/** 把该谱系里由本插件产生的分支都归档；根版本（原始对话）保持可见。 */
+/** Archive every plugin-produced branch in the lineage; the root version (original conversation) stays visible. */
 async function parkLineage(ctx, sessionId) {
 	if (PARK_VERSION_BRANCHES !== true) return;
 	let entries;
@@ -442,7 +447,7 @@ async function recoverOperation(inverses) {
 	} catch (error) {
 		failures.push(error);
 	}
-	if (failures.length > 0) throw new AggregateError(failures, "版本操作恢复失败。");
+	if (failures.length > 0) throw new AggregateError(failures, "Version operation recovery failed.");
 }
 async function runOperation(ctx, operation) {
 	const sourceId = sessionIdOf(operation.sessionId);
@@ -476,7 +481,7 @@ async function runOperation(ctx, operation) {
 			try {
 				await recoverOperation(inverses);
 			} catch (recoveryError) {
-				throw new AggregateError([error, recoveryError], "版本操作及其恢复均失败。");
+				throw new AggregateError([error, recoveryError], "Both the version operation and its recovery failed.");
 			}
 			throw error;
 		}
@@ -485,14 +490,14 @@ async function runOperation(ctx, operation) {
 function ownVersionEvent(header, events, inherited) {
 	const ownEvents = events.filter((event) => event.type === "message-edit/version" && event.seq >= inherited);
 	if (ownEvents.length === 0) return void 0;
-	if (ownEvents.length > 1) throw new Error(`会话 ${header.id} 包含多个自身版本效果。`);
+	if (ownEvents.length > 1) throw new Error(`Session ${header.id} contains multiple own-version effects.`);
 	const event = ownEvents[0];
 	if (event === void 0) return void 0;
 	const parent = header.parentSession;
 	if ("schemaVersion" in event.data) {
 		const version = event.data;
-		if (version.schemaVersion !== 2) throw new Error(`会话 ${header.id} 使用不支持的版本效果结构。`);
-		if (version.inverse.kind !== "restore-version" || parent === void 0 || version.inverse.sessionId !== parent) throw new Error(`会话 ${header.id} 的版本效果与逆不匹配。`);
+		if (version.schemaVersion !== 2) throw new Error(`Session ${header.id} uses an unsupported version-effect structure.`);
+		if (version.inverse.kind !== "restore-version" || parent === void 0 || version.inverse.sessionId !== parent) throw new Error(`Session ${header.id} version effect and inverse do not match.`);
 		return {
 			effect: version.effect,
 			inverseSessionId: version.inverse.sessionId,
@@ -500,7 +505,7 @@ function ownVersionEvent(header, events, inherited) {
 		};
 	}
 	const legacy = event.data;
-	if (parent === void 0 || legacy.sourceSessionId !== parent) throw new Error(`会话 ${header.id} 的旧版恢复目标与父版本不匹配。`);
+	if (parent === void 0 || legacy.sourceSessionId !== parent) throw new Error(`Session ${header.id} legacy restore target does not match the parent version.`);
 	return {
 		effect: {
 			id: `legacy:${header.id}:${String(event.seq)}`,
@@ -606,7 +611,7 @@ async function timeline(ctx, sessionId) {
 	const effectIds = /* @__PURE__ */ new Set();
 	for (const version of versions) {
 		if (version.effectId === void 0) continue;
-		if (effectIds.has(version.effectId)) throw new Error(`版本效果 ${version.effectId} 重复。`);
+		if (effectIds.has(version.effectId)) throw new Error(`Version effect ${version.effectId} is duplicated.`);
 		effectIds.add(version.effectId);
 	}
 	const versionsById = new Map(versions.map((version) => [version.sessionId, version]));
@@ -614,15 +619,15 @@ async function timeline(ctx, sessionId) {
 	let undoCursor = versionsById.get(sessionId);
 	while (undoCursor?.inverseSessionId !== void 0) {
 		const inverseId = undoCursor.inverseSessionId;
-		if (undoStack.includes(inverseId)) throw new Error("版本效果逆链包含循环。");
-		if (!versionsById.has(inverseId)) throw new Error(`恢复目标 ${inverseId} 不在可见版本树中。`);
+		if (undoStack.includes(inverseId)) throw new Error("The version-effect inverse chain contains a cycle.");
+		if (!versionsById.has(inverseId)) throw new Error(`Restore target ${inverseId} is not in the visible version tree.`);
 		undoStack.push(inverseId);
 		undoCursor = versionsById.get(inverseId);
 	}
 	const redoSessionIds = versions.filter((version) => version.inverseSessionId === sessionId).map((version) => version.sessionId);
 	const currentIndex = versions.findIndex((version) => version.current);
 	const currentLog = snapshots[currentIndex]?.events;
-	if (currentIndex < 0 || currentLog === void 0) throw new Error("当前版本不在版本树中。");
+	if (currentIndex < 0 || currentLog === void 0) throw new Error("The current version is not in the version tree.");
 	const turns = closedTurns(currentLog);
 	return {
 		sessionId,
@@ -634,19 +639,19 @@ async function timeline(ctx, sessionId) {
 	};
 }
 function objectValue(value) {
-	if (typeof value !== "object" || value === null || Array.isArray(value)) throw new TypeError("请求体必须是 JSON 对象。");
+	if (typeof value !== "object" || value === null || Array.isArray(value)) throw new TypeError("The request body must be a JSON object.");
 	return value;
 }
 function sessionIdOf(value) {
-	if (typeof value !== "string" || value.length === 0) throw new TypeError("sessionId 必须是非空字符串。");
+	if (typeof value !== "string" || value.length === 0) throw new TypeError("sessionId must be a non-empty string.");
 	return value;
 }
 function integerOf(value, name) {
-	if (!Number.isSafeInteger(value) || value < 0) throw new TypeError(`${name} 必须是非负安全整数。`);
+	if (!Number.isSafeInteger(value) || value < 0) throw new TypeError(`${name} must be a non-negative safe integer.`);
 	return value;
 }
 function cascadeOf(value) {
-	if (value !== "truncate" && value !== "preserve") throw new TypeError("cascade 必须是 truncate 或 preserve。");
+	if (value !== "truncate" && value !== "preserve") throw new TypeError("cascade must be truncate or preserve.");
 	return value;
 }
 function decodeOperation(value) {
@@ -654,7 +659,7 @@ function decodeOperation(value) {
 	const sessionId = sessionIdOf(record["sessionId"]);
 	switch (record["action"]) {
 		case "edit":
-			if (typeof record["text"] !== "string") throw new TypeError("text 必须是字符串。");
+			if (typeof record["text"] !== "string") throw new TypeError("text must be a string.");
 			return {
 				action: "edit",
 				sessionId,
@@ -673,7 +678,7 @@ function decodeOperation(value) {
 			turn: integerOf(record["turn"], "turn"),
 			cascade: cascadeOf(record["cascade"])
 		};
-		default: throw new TypeError("action 必须是 edit、reroll 或 retry。");
+		default: throw new TypeError("action must be edit, reroll, or retry.");
 	}
 }
 function requestJson(request) {

@@ -55,83 +55,83 @@ window.__ModuleLoader__.load({
 			return error instanceof Error ? error.message : String(error);
 		}
 		function objectValue(value, label) {
-			if (typeof value !== "object" || value === null || Array.isArray(value)) throw new TypeError(`${label} 不是对象`);
+			if (typeof value !== "object" || value === null || Array.isArray(value)) throw new TypeError(`${label} is not an object`);
 			return value;
 		}
 		function stringValue(value, label) {
-			if (typeof value !== "string") throw new TypeError(`${label} 不是字符串`);
+			if (typeof value !== "string") throw new TypeError(`${label} is not a string`);
 			return value;
 		}
 		function numberValue(value, label) {
-			if (typeof value !== "number" || !Number.isFinite(value)) throw new TypeError(`${label} 不是数字`);
+			if (typeof value !== "number" || !Number.isFinite(value)) throw new TypeError(`${label} is not a number`);
 			return value;
 		}
 		function booleanValue(value, label) {
-			if (typeof value !== "boolean") throw new TypeError(`${label} 不是布尔值`);
+			if (typeof value !== "boolean") throw new TypeError(`${label} is not a boolean`);
 			return value;
 		}
 		function blockKind(value) {
-			if (value !== "user" && value !== "assistant.reasoning" && value !== "assistant.response") throw new TypeError("消息块类型无效");
+			if (value !== "user" && value !== "assistant.reasoning" && value !== "assistant.response") throw new TypeError("Invalid message block kind");
 			return value;
 		}
 		function decodeMessage(value, index) {
 			const row = objectValue(value, `messages[${String(index)}]`);
 			return {
-				key: stringValue(row["key"], "消息 key"),
-				turn: numberValue(row["turn"], "消息 turn"),
-				eventSeq: numberValue(row["eventSeq"], "消息 eventSeq"),
-				blockIndex: numberValue(row["blockIndex"], "消息 blockIndex"),
+				key: stringValue(row["key"], "message key"),
+				turn: numberValue(row["turn"], "message turn"),
+				eventSeq: numberValue(row["eventSeq"], "message eventSeq"),
+				blockIndex: numberValue(row["blockIndex"], "message blockIndex"),
 				kind: blockKind(row["kind"]),
-				text: stringValue(row["text"], "消息 text"),
-				time: numberValue(row["time"], "消息 time")
+				text: stringValue(row["text"], "message text"),
+				time: numberValue(row["time"], "message time")
 			};
 		}
 		function decodeRetryable(value, index) {
 			const row = objectValue(value, `retryableTurns[${String(index)}]`);
 			return {
-				turn: numberValue(row["turn"], "回合 turn"),
-				userEventSeq: numberValue(row["userEventSeq"], "回合 userEventSeq"),
-				preview: stringValue(row["preview"], "回合 preview"),
-				time: numberValue(row["time"], "回合 time")
+				turn: numberValue(row["turn"], "turn"),
+				userEventSeq: numberValue(row["userEventSeq"], "turn userEventSeq"),
+				preview: stringValue(row["preview"], "turn preview"),
+				time: numberValue(row["time"], "turn time")
 			};
 		}
 		function optionalOperation(value) {
 			if (value === void 0) return void 0;
 			if (value === "edit" || value === "reroll" || value === "retry") return value;
-			throw new TypeError("版本 operation 无效");
+			throw new TypeError("Invalid version operation");
 		}
 		function decodeVersion(value, index) {
 			const row = objectValue(value, `versions[${String(index)}]`);
 			const operation = optionalOperation(row["operation"]);
 			const cascade = row["cascade"];
-			if (cascade !== void 0 && cascade !== "truncate" && cascade !== "preserve") throw new TypeError("版本 cascade 无效");
+			if (cascade !== void 0 && cascade !== "truncate" && cascade !== "preserve") throw new TypeError("Invalid version cascade");
 			const kind = row["blockKind"] === void 0 ? void 0 : blockKind(row["blockKind"]);
 			return {
-				sessionId: stringValue(row["sessionId"], "版本 sessionId"),
-				...row["parentSessionId"] === void 0 ? {} : { parentSessionId: stringValue(row["parentSessionId"], "版本 parentSessionId") },
-				...row["effectId"] === void 0 ? {} : { effectId: stringValue(row["effectId"], "版本 effectId") },
-				...row["inverseSessionId"] === void 0 ? {} : { inverseSessionId: stringValue(row["inverseSessionId"], "版本 inverseSessionId") },
-				createdAt: numberValue(row["createdAt"], "版本 createdAt"),
-				depth: numberValue(row["depth"], "版本 depth"),
-				current: booleanValue(row["current"], "版本 current"),
-				onCurrentEffectPath: booleanValue(row["onCurrentEffectPath"], "版本 onCurrentEffectPath"),
+				sessionId: stringValue(row["sessionId"], "version sessionId"),
+				...row["parentSessionId"] === void 0 ? {} : { parentSessionId: stringValue(row["parentSessionId"], "version parentSessionId") },
+				...row["effectId"] === void 0 ? {} : { effectId: stringValue(row["effectId"], "version effectId") },
+				...row["inverseSessionId"] === void 0 ? {} : { inverseSessionId: stringValue(row["inverseSessionId"], "version inverseSessionId") },
+				createdAt: numberValue(row["createdAt"], "version createdAt"),
+				depth: numberValue(row["depth"], "version depth"),
+				current: booleanValue(row["current"], "version current"),
+				onCurrentEffectPath: booleanValue(row["onCurrentEffectPath"], "version onCurrentEffectPath"),
 				...operation === void 0 ? {} : { operation },
 				...cascade === void 0 ? {} : { cascade },
-				...row["targetTurn"] === void 0 ? {} : { targetTurn: numberValue(row["targetTurn"], "版本 targetTurn") },
+				...row["targetTurn"] === void 0 ? {} : { targetTurn: numberValue(row["targetTurn"], "version targetTurn") },
 				...kind === void 0 ? {} : { blockKind: kind },
-				...row["before"] === void 0 ? {} : { before: stringValue(row["before"], "版本 before") },
-				...row["after"] === void 0 ? {} : { after: stringValue(row["after"], "版本 after") }
+				...row["before"] === void 0 ? {} : { before: stringValue(row["before"], "version before") },
+				...row["after"] === void 0 ? {} : { after: stringValue(row["after"], "version after") }
 			};
 		}
 		function arrayValue(value, label) {
-			if (!Array.isArray(value)) throw new TypeError(`${label} 不是数组`);
+			if (!Array.isArray(value)) throw new TypeError(`${label} is not an array`);
 			return value;
 		}
 		function stringArray(value, label) {
 			return arrayValue(value, label).map((item, index) => stringValue(item, `${label}[${String(index)}]`));
 		}
 		function decodeTimeline(value) {
-			const data = objectValue(value, "Timeline 响应");
+			const data = objectValue(value, "Timeline response");
 			return {
 				sessionId: stringValue(data["sessionId"], "Timeline sessionId"),
 				messages: arrayValue(data["messages"], "Timeline messages").map(decodeMessage),
@@ -142,17 +142,17 @@ window.__ModuleLoader__.load({
 			};
 		}
 		function decodeOperationResult(value) {
-			const data = objectValue(value, "操作响应");
+			const data = objectValue(value, "operation response");
 			return {
-				sessionId: stringValue(data["sessionId"], "操作 sessionId"),
-				queuedTurns: numberValue(data["queuedTurns"], "操作 queuedTurns")
+				sessionId: stringValue(data["sessionId"], "operation sessionId"),
+				queuedTurns: numberValue(data["queuedTurns"], "operation queuedTurns")
 			};
 		}
 		async function responseValue(response) {
 			const value = await response.json();
 			if (response.ok) return value;
-			const error = objectValue(value, "错误响应")["error"];
-			throw new Error(typeof error === "string" ? error : `请求失败：HTTP ${String(response.status)}`);
+			const error = objectValue(value, "error response")["error"];
+			throw new Error(typeof error === "string" ? error : `Request failed: HTTP ${String(response.status)}`);
 		}
 		function conversationRevision(snapshot) {
 			return [
@@ -494,9 +494,9 @@ window.__ModuleLoader__.load({
 		* primitives package.
 		*/
 		const BLOCK_TITLE = {
-			user: "编辑用户消息",
-			"assistant.reasoning": "编辑助手思考",
-			"assistant.response": "编辑助手回复"
+			user: "Edit user message",
+			"assistant.reasoning": "Edit assistant reasoning",
+			"assistant.response": "Edit assistant response"
 		};
 		const STYLE = {
 			overlay: InlineMessageEdit_module_css_default["overlay"] ?? "",
@@ -526,7 +526,7 @@ window.__ModuleLoader__.load({
 			return svg;
 		}
 		function blockTitle(kind) {
-			return BLOCK_TITLE[kind] ?? "编辑消息";
+			return BLOCK_TITLE[kind] ?? "Edit message";
 		}
 		/** Mount one editor DOM effect and return its exact inverse. */
 		function mountEditor(block, edit, close) {
@@ -543,9 +543,9 @@ window.__ModuleLoader__.load({
 			const footer = document.createElement("div");
 			footer.className = STYLE.footer;
 			const save = document.createElement("button");
-			save.textContent = "保存";
+			save.textContent = "Save";
 			const cancel = document.createElement("button");
-			cancel.textContent = "取消";
+			cancel.textContent = "Cancel";
 			footer.append(save, cancel);
 			panel.append(title, input, footer);
 			overlay.appendChild(panel);
@@ -593,14 +593,14 @@ window.__ModuleLoader__.load({
 			panel.className = STYLE.panel;
 			const title = document.createElement("div");
 			title.className = STYLE.title;
-			title.textContent = blocks.some((block) => block.kind === "user") ? "编辑消息" : "编辑助手消息";
+			title.textContent = blocks.some((block) => block.kind === "user") ? "Edit message" : "Edit assistant message";
 			const picker = document.createElement("div");
 			picker.className = STYLE.picker;
 			const itemListeners = [];
 			for (const block of blocks) {
 				const item = document.createElement("button");
 				item.className = STYLE.pickerItem;
-				item.textContent = `${blockTitle(block.kind)}：${block.text.slice(0, 24)}${block.text.length > 24 ? "…" : ""}`;
+				item.textContent = `${blockTitle(block.kind)}: ${block.text.slice(0, 24)}${block.text.length > 24 ? "…" : ""}`;
 				const listener = () => {
 					select(block);
 				};
@@ -612,7 +612,7 @@ window.__ModuleLoader__.load({
 				picker.appendChild(item);
 			}
 			const cancel = document.createElement("button");
-			cancel.textContent = "取消";
+			cancel.textContent = "Cancel";
 			cancel.className = STYLE.pickerItemActive;
 			const cancelPicker = () => {
 				close();
@@ -697,8 +697,8 @@ window.__ModuleLoader__.load({
 						claimedEvents.add(eventSeq);
 						const editButton = document.createElement("button");
 						editButton.className = STYLE.iconButton;
-						editButton.setAttribute("aria-label", "编辑消息");
-						editButton.title = "编辑消息";
+						editButton.setAttribute("aria-label", "Edit message");
+						editButton.title = "Edit message";
 						editButton.appendChild(svgIcon(EDIT_PATH));
 						const editMessage = () => {
 							if (blocks.length === 1 && blocks[0] !== void 0) overlays.editBlock(blocks[0]);
@@ -707,8 +707,8 @@ window.__ModuleLoader__.load({
 						editButton.addEventListener("click", editMessage);
 						const retryButton = document.createElement("button");
 						retryButton.className = STYLE.iconButton;
-						retryButton.setAttribute("aria-label", "重试此回合");
-						retryButton.title = "重试此回合";
+						retryButton.setAttribute("aria-label", "Retry this turn");
+						retryButton.title = "Retry this turn";
 						retryButton.appendChild(svgIcon(REFRESH_PATH));
 						const turn = blocks[0]?.turn;
 						const retryTurn = () => {
@@ -806,8 +806,8 @@ window.__ModuleLoader__.load({
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 						type: "button",
 						className: MessageEditHeader_module_css_default["iconButton"],
-						"aria-label": "撤销当前版本效果",
-						title: "撤销当前效果，保留更早效果",
+						"aria-label": "Undo current version effect",
+						title: "Undo the current effect, keep earlier ones",
 						disabled: undoSessionId === void 0 || busy,
 						onClick: () => {
 							if (undoSessionId !== void 0) openVersion(undoSessionId);
@@ -816,13 +816,13 @@ window.__ModuleLoader__.load({
 					}),
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 						className: MessageEditHeader_module_css_default["counter"],
-						children: versions.length === 0 ? "效果 —" : `效果 ${String(effectDepth)} 层 · ${String(versions.length)} 版`
+						children: versions.length === 0 ? "Effects —" : `Effects ${String(effectDepth)} levels · ${String(versions.length)} versions`
 					}),
 					/* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 						type: "button",
 						className: MessageEditHeader_module_css_default["iconButton"],
-						"aria-label": "重施加下一版本效果",
-						title: timeline !== null && timeline.redoSessionIds.length > 1 ? `重施加最新效果（另有 ${String(timeline.redoSessionIds.length - 1)} 个分支）` : "重施加下一效果",
+						"aria-label": "Re-apply next version effect",
+						title: timeline !== null && timeline.redoSessionIds.length > 1 ? `Re-apply latest effect (plus ${String(timeline.redoSessionIds.length - 1)} more branches)` : "Re-apply next effect",
 						disabled: redoSessionId === void 0 || busy,
 						onClick: () => {
 							if (redoSessionId !== void 0) openVersion(redoSessionId);
@@ -836,7 +836,7 @@ window.__ModuleLoader__.load({
 						onClick: () => {
 							reroll();
 						},
-						children: state.pending === "reroll" ? "正在重生成…" : "重生成"
+						children: state.pending === "reroll" ? "Regenerating…" : "Regenerate"
 					})
 				]
 			})] });
@@ -907,14 +907,14 @@ window.__ModuleLoader__.load({
 		//#region src/client/MessageEditTimelineView.tsx
 		/** Timeline tab: durable version tree plus turn/block edit and retry controls. */
 		const BLOCK_LABEL = {
-			user: "用户消息",
-			"assistant.reasoning": "助手思考",
-			"assistant.response": "助手回复"
+			user: "User message",
+			"assistant.reasoning": "Assistant reasoning",
+			"assistant.response": "Assistant response"
 		};
 		const OPERATION_LABEL = {
-			edit: "编辑",
-			reroll: "重生成",
-			retry: "重试"
+			edit: "Edit",
+			reroll: "Regenerate",
+			retry: "Retry"
 		};
 		function timeLabel(value) {
 			return new Date(value).toLocaleString("zh-CN", {
@@ -933,7 +933,7 @@ window.__ModuleLoader__.load({
 		}
 		function VersionRow({ version, disabled, onOpen }) {
 			const depthStyle = { "--message-edit-depth": String(version.depth) };
-			const operation = version.operation === void 0 ? version.parentSessionId === void 0 ? "原始版本" : "外部分支" : OPERATION_LABEL[version.operation];
+			const operation = version.operation === void 0 ? version.parentSessionId === void 0 ? "Original version" : "External branch" : OPERATION_LABEL[version.operation];
 			return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("li", {
 				className: MessageEditTimelineView_module_css_default["versionItem"],
 				style: depthStyle,
@@ -959,7 +959,7 @@ window.__ModuleLoader__.load({
 							children: [
 								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 									className: MessageEditTimelineView_module_css_default["versionTitle"],
-									children: [operation, version.targetTurn === void 0 ? null : ` · 回合 ${String(version.targetTurn)}`]
+									children: [operation, version.targetTurn === void 0 ? null : ` · turn ${String(version.targetTurn)}`]
 								}),
 								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 									className: MessageEditTimelineView_module_css_default["versionMeta"],
@@ -971,16 +971,16 @@ window.__ModuleLoader__.load({
 								}),
 								version.before === void 0 && version.after === void 0 ? null : /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 									className: MessageEditTimelineView_module_css_default["versionDiff"],
-									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", { children: ["原：", version.before || "（空）"] }), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", { children: ["新：", version.after || "（空）"] })]
+									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", { children: ["Old: ", version.before || "(empty)"] }), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", { children: ["New: ", version.after || "(empty)"] })]
 								})
 							]
 						}),
 						version.current ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 							className: MessageEditTimelineView_module_css_default["currentBadge"],
-							children: "当前"
+							children: "Current"
 						}) : version.onCurrentEffectPath ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 							className: MessageEditTimelineView_module_css_default["pathBadge"],
-							children: "链上"
+							children: "On path"
 						}) : null
 					]
 				})
@@ -1009,7 +1009,7 @@ window.__ModuleLoader__.load({
 							onClick: () => {
 								active ? onCancelEdit() : onBeginEdit(message);
 							},
-							children: active ? "取消" : "编辑"
+							children: active ? "Cancel" : "Edit"
 						})
 					]
 				}), active && editing !== null ? /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
@@ -1026,7 +1026,7 @@ window.__ModuleLoader__.load({
 						className: MessageEditTimelineView_module_css_default["editorActions"],
 						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 							className: MessageEditTimelineView_module_css_default["editorHint"],
-							children: "将从该回合之前分支，原版本保持不变。"
+							children: "Branches from before this turn; the original version stays unchanged."
 						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 							type: "button",
 							className: MessageEditTimelineView_module_css_default["primaryButton"],
@@ -1034,12 +1034,12 @@ window.__ModuleLoader__.load({
 							onClick: () => {
 								onApplyEdit(message, editing.text, cascade);
 							},
-							children: "应用并重生成"
+							children: "Apply and regenerate"
 						})]
 					})]
 				}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("pre", {
 					className: MessageEditTimelineView_module_css_default["messageText"],
-					children: message.text || "（空内容）"
+					children: message.text || "(empty content)"
 				})]
 			});
 		}
@@ -1064,7 +1064,7 @@ window.__ModuleLoader__.load({
 			}, [timeline]);
 			if (timeline === null && (state.status === "idle" || state.status === "loading")) return /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 				className: MessageEditTimelineView_module_css_default["status"],
-				children: "正在载入消息时间线…"
+				children: "Loading message timeline…"
 			});
 			if (timeline === null && state.status === "error") return /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 				className: MessageEditTimelineView_module_css_default["status"],
@@ -1075,7 +1075,7 @@ window.__ModuleLoader__.load({
 					type: "button",
 					className: MessageEditTimelineView_module_css_default["secondaryButton"],
 					onClick: load,
-					children: "重新载入"
+					children: "Reload"
 				})]
 			});
 			if (timeline === null) return null;
@@ -1090,15 +1090,15 @@ window.__ModuleLoader__.load({
 						className: MessageEditTimelineView_module_css_default["pageHeader"],
 						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("h1", {
 							className: MessageEditTimelineView_module_css_default["title"],
-							children: "消息编辑与重生成"
+							children: "Message editing and regeneration"
 						}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
 							className: MessageEditTimelineView_module_css_default["intro"],
-							children: "每次修改都会与其恢复版本成对记录；回合及其完整工具链作为一个整体重新计算。"
+							children: "Every change is recorded as a pair with its restore version; a turn and its whole tool chain are recomputed as one."
 						})] }), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 							className: MessageEditTimelineView_module_css_default["headerActions"],
 							children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("label", {
 								className: MessageEditTimelineView_module_css_default["cascadeField"],
-								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: "后续策略" }), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("select", {
+								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", { children: "Downstream policy" }), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("select", {
 									className: MessageEditTimelineView_module_css_default["select"],
 									value: cascade,
 									disabled: busy,
@@ -1107,10 +1107,10 @@ window.__ModuleLoader__.load({
 									},
 									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("option", {
 										value: "truncate",
-										children: "截断后续（默认）"
+										children: "Truncate downstream (default)"
 									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("option", {
 										value: "preserve",
-										children: "保留输入并重生成后续"
+										children: "Keep inputs and regenerate downstream"
 									})]
 								})]
 							}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
@@ -1120,7 +1120,7 @@ window.__ModuleLoader__.load({
 								onClick: () => {
 									reroll();
 								},
-								children: state.pending === "reroll" ? "正在重生成…" : "重生成最后回复"
+								children: state.pending === "reroll" ? "Regenerating…" : "Regenerate last reply"
 							})]
 						})]
 					}),
@@ -1130,19 +1130,19 @@ window.__ModuleLoader__.load({
 					}),
 					state.status === "loading" ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
 						className: MessageEditTimelineView_module_css_default["notice"],
-						children: "正在刷新时间线…"
+						children: "Refreshing timeline…"
 					}) : null,
 					/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 						className: MessageEditTimelineView_module_css_default["columns"],
 						children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("aside", {
 							className: MessageEditTimelineView_module_css_default["versionsPanel"],
-							"aria-label": "版本时间线",
+							"aria-label": "Version timeline",
 							children: [
 								/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 									className: MessageEditTimelineView_module_css_default["sectionHeading"],
 									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("h2", {
 										className: MessageEditTimelineView_module_css_default["subtitle"],
-										children: "版本时间线"
+										children: "Version timeline"
 									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 										className: MessageEditTimelineView_module_css_default["count"],
 										children: String(timeline.versions.length)
@@ -1153,9 +1153,9 @@ window.__ModuleLoader__.load({
 									children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("span", {
 										className: MessageEditTimelineView_module_css_default["effectDepth"],
 										children: [
-											"当前效果链 ",
+											"Current effect chain ",
 											String(timeline.undoStack.length),
-											" 层"
+											" levels"
 										]
 									}), /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", {
 										className: MessageEditTimelineView_module_css_default["effectButtons"],
@@ -1167,7 +1167,7 @@ window.__ModuleLoader__.load({
 												const target = timeline.undoStack[0];
 												if (target !== void 0) openVersion(target);
 											},
-											children: "撤销当前效果"
+											children: "Undo current effect"
 										}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 											type: "button",
 											className: MessageEditTimelineView_module_css_default["secondaryButton"],
@@ -1176,7 +1176,7 @@ window.__ModuleLoader__.load({
 												const target = timeline.redoSessionIds.at(-1);
 												if (target !== void 0) openVersion(target);
 											},
-											children: timeline.redoSessionIds.length > 1 ? `重施加最新分支（${String(timeline.redoSessionIds.length)}）` : "重施加下一效果"
+											children: timeline.redoSessionIds.length > 1 ? `Re-apply latest branch (${String(timeline.redoSessionIds.length)})` : "Re-apply next effect"
 										})]
 									})]
 								}),
@@ -1197,14 +1197,14 @@ window.__ModuleLoader__.load({
 								className: MessageEditTimelineView_module_css_default["sectionHeading"],
 								children: [/* @__PURE__ */ (0, react_jsx_runtime.jsx)("h2", {
 									className: MessageEditTimelineView_module_css_default["subtitle"],
-									children: "已落定消息"
+									children: "Settled messages"
 								}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("span", {
 									className: MessageEditTimelineView_module_css_default["count"],
 									children: String(timeline.messages.length)
 								})]
 							}), sections.length === 0 ? /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
 								className: MessageEditTimelineView_module_css_default["empty"],
-								children: "当前会话还没有可编辑的已落定回合。"
+								children: "This conversation has no settled turns to edit yet."
 							}) : /* @__PURE__ */ (0, react_jsx_runtime.jsx)("ol", {
 								className: MessageEditTimelineView_module_css_default["turnList"],
 								children: sections.map((section) => /* @__PURE__ */ (0, react_jsx_runtime.jsxs)("li", {
@@ -1213,10 +1213,10 @@ window.__ModuleLoader__.load({
 										className: MessageEditTimelineView_module_css_default["turnHeader"],
 										children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, react_jsx_runtime.jsxs)("h3", {
 											className: MessageEditTimelineView_module_css_default["turnTitle"],
-											children: ["回合 ", String(section.retry.turn)]
+											children: ["Turn ", String(section.retry.turn)]
 										}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("p", {
 											className: MessageEditTimelineView_module_css_default["turnPreview"],
-											children: section.retry.preview || "（空用户输入）"
+											children: section.retry.preview || "(empty user input)"
 										})] }), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("button", {
 											type: "button",
 											className: MessageEditTimelineView_module_css_default["secondaryButton"],
@@ -1224,7 +1224,7 @@ window.__ModuleLoader__.load({
 											onClick: () => {
 												retry(section.retry.turn, cascade);
 											},
-											children: state.pending === "retry" ? "正在重试…" : "重试此回合"
+											children: state.pending === "retry" ? "Retrying…" : "Retry this turn"
 										})]
 									}), /* @__PURE__ */ (0, react_jsx_runtime.jsx)("div", {
 										className: MessageEditTimelineView_module_css_default["messageList"],

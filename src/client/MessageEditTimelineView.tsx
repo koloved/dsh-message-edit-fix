@@ -26,15 +26,15 @@ interface EditingState {
 }
 
 const BLOCK_LABEL: Record<EditableBlockKind, string> = {
-  user: '用户消息',
-  'assistant.reasoning': '助手思考',
-  'assistant.response': '助手回复',
+  user: 'User message',
+  'assistant.reasoning': 'Assistant reasoning',
+  'assistant.response': 'Assistant response',
 }
 
 const OPERATION_LABEL: Record<VersionOperation, string> = {
-  edit: '编辑',
-  reroll: '重生成',
-  retry: '重试',
+  edit: 'Edit',
+  reroll: 'Regenerate',
+  retry: 'Retry',
 }
 
 function timeLabel(value: number): string {
@@ -64,7 +64,7 @@ function VersionRow({ version, disabled, onOpen }: {
 }): ReactNode {
   const depthStyle = { '--message-edit-depth': String(version.depth) } as CSSProperties
   const operation = version.operation === undefined
-    ? version.parentSessionId === undefined ? '原始版本' : '外部分支'
+    ? version.parentSessionId === undefined ? 'Original version' : 'External branch'
     : OPERATION_LABEL[version.operation]
   return (
     <li className={styles['versionItem']} style={depthStyle}>
@@ -80,7 +80,7 @@ function VersionRow({ version, disabled, onOpen }: {
         <span className={styles['versionMain']}>
           <span className={styles['versionTitle']}>
             {operation}
-            {version.targetTurn === undefined ? null : ` · 回合 ${String(version.targetTurn)}`}
+            {version.targetTurn === undefined ? null : ` · turn ${String(version.targetTurn)}`}
           </span>
           <span className={styles['versionMeta']}>
             {timeLabel(version.createdAt)} · {version.sessionId.slice(0, 12)}
@@ -89,15 +89,15 @@ function VersionRow({ version, disabled, onOpen }: {
             ? null
             : (
               <span className={styles['versionDiff']}>
-                <span>原：{version.before || '（空）'}</span>
-                <span>新：{version.after || '（空）'}</span>
+                <span>Old: {version.before || '(empty)'}</span>
+                <span>New: {version.after || '(empty)'}</span>
               </span>
             )}
         </span>
         {version.current
-          ? <span className={styles['currentBadge']}>当前</span>
+          ? <span className={styles['currentBadge']}>Current</span>
           : version.onCurrentEffectPath
-            ? <span className={styles['pathBadge']}>链上</span>
+            ? <span className={styles['pathBadge']}>On path</span>
             : null}
       </button>
     </li>
@@ -135,7 +135,7 @@ function MessageCard({
           disabled={disabled}
           onClick={() => { active ? onCancelEdit() : onBeginEdit(message) }}
         >
-          {active ? '取消' : '编辑'}
+          {active ? 'Cancel' : 'Edit'}
         </button>
       </div>
       {active && editing !== null
@@ -149,19 +149,19 @@ function MessageCard({
               onChange={(event) => { onTextChange(event.currentTarget.value) }}
             />
             <div className={styles['editorActions']}>
-              <span className={styles['editorHint']}>将从该回合之前分支，原版本保持不变。</span>
+              <span className={styles['editorHint']}>Branches from before this turn; the original version stays unchanged.</span>
               <button
                 type="button"
                 className={styles['primaryButton']}
                 disabled={disabled}
                 onClick={() => { onApplyEdit(message, editing.text, cascade) }}
               >
-                应用并重生成
+                Apply and regenerate
               </button>
             </div>
           </div>
         )
-        : <pre className={styles['messageText']}>{message.text || '（空内容）'}</pre>}
+        : <pre className={styles['messageText']}>{message.text || '(empty content)'}</pre>}
     </article>
   )
 }
@@ -201,13 +201,13 @@ export function MessageEditTimelineView({
   }, [timeline])
 
   if (timeline === null && (state.status === 'idle' || state.status === 'loading')) {
-    return <div className={styles['status']}>正在载入消息时间线…</div>
+    return <div className={styles['status']}>Loading message timeline…</div>
   }
   if (timeline === null && state.status === 'error') {
     return (
       <div className={styles['status']}>
         <p className={styles['error']}>{state.error}</p>
-        <button type="button" className={styles['secondaryButton']} onClick={load}>重新载入</button>
+        <button type="button" className={styles['secondaryButton']} onClick={load}>Reload</button>
       </div>
     )
   }
@@ -222,20 +222,20 @@ export function MessageEditTimelineView({
     <div className={styles['root']}>
       <header className={styles['pageHeader']}>
         <div>
-          <h1 className={styles['title']}>消息编辑与重生成</h1>
-          <p className={styles['intro']}>每次修改都会与其恢复版本成对记录；回合及其完整工具链作为一个整体重新计算。</p>
+          <h1 className={styles['title']}>Message editing and regeneration</h1>
+          <p className={styles['intro']}>Every change is recorded as a pair with its restore version; a turn and its whole tool chain are recomputed as one.</p>
         </div>
         <div className={styles['headerActions']}>
           <label className={styles['cascadeField']}>
-            <span>后续策略</span>
+            <span>Downstream policy</span>
             <select
               className={styles['select']}
               value={cascade}
               disabled={busy}
               onChange={(event) => { setCascade(event.currentTarget.value as CascadePolicy) }}
             >
-              <option value="truncate">截断后续（默认）</option>
-              <option value="preserve">保留输入并重生成后续</option>
+              <option value="truncate">Truncate downstream (default)</option>
+              <option value="preserve">Keep inputs and regenerate downstream</option>
             </select>
           </label>
           <button
@@ -244,22 +244,22 @@ export function MessageEditTimelineView({
             disabled={busy}
             onClick={() => { void reroll() }}
           >
-            {state.pending === 'reroll' ? '正在重生成…' : '重生成最后回复'}
+            {state.pending === 'reroll' ? 'Regenerating…' : 'Regenerate last reply'}
           </button>
         </div>
       </header>
 
       {state.error === null ? null : <p className={styles['error']}>{state.error}</p>}
-      {state.status === 'loading' ? <p className={styles['notice']}>正在刷新时间线…</p> : null}
+      {state.status === 'loading' ? <p className={styles['notice']}>Refreshing timeline…</p> : null}
 
       <div className={styles['columns']}>
-        <aside className={styles['versionsPanel']} aria-label="版本时间线">
+        <aside className={styles['versionsPanel']} aria-label="Version timeline">
           <div className={styles['sectionHeading']}>
-            <h2 className={styles['subtitle']}>版本时间线</h2>
+            <h2 className={styles['subtitle']}>Version timeline</h2>
             <span className={styles['count']}>{String(timeline.versions.length)}</span>
           </div>
           <div className={styles['effectControls']}>
-            <span className={styles['effectDepth']}>当前效果链 {String(timeline.undoStack.length)} 层</span>
+            <span className={styles['effectDepth']}>Current effect chain {String(timeline.undoStack.length)} levels</span>
             <div className={styles['effectButtons']}>
               <button
                 type="button"
@@ -270,7 +270,7 @@ export function MessageEditTimelineView({
                   if (target !== undefined) void openVersion(target)
                 }}
               >
-                撤销当前效果
+                Undo current effect
               </button>
               <button
                 type="button"
@@ -282,8 +282,8 @@ export function MessageEditTimelineView({
                 }}
               >
                 {timeline.redoSessionIds.length > 1
-                  ? `重施加最新分支（${String(timeline.redoSessionIds.length)}）`
-                  : '重施加下一效果'}
+                  ? `Re-apply latest branch (${String(timeline.redoSessionIds.length)})`
+                  : 'Re-apply next effect'}
               </button>
             </div>
           </div>
@@ -301,19 +301,19 @@ export function MessageEditTimelineView({
 
         <main className={styles['turnsPanel']}>
           <div className={styles['sectionHeading']}>
-            <h2 className={styles['subtitle']}>已落定消息</h2>
+            <h2 className={styles['subtitle']}>Settled messages</h2>
             <span className={styles['count']}>{String(timeline.messages.length)}</span>
           </div>
           {sections.length === 0
-            ? <p className={styles['empty']}>当前会话还没有可编辑的已落定回合。</p>
+            ? <p className={styles['empty']}>This conversation has no settled turns to edit yet.</p>
             : (
               <ol className={styles['turnList']}>
                 {sections.map(section => (
                   <li key={section.retry.turn} className={styles['turnSection']}>
                     <div className={styles['turnHeader']}>
                       <div>
-                        <h3 className={styles['turnTitle']}>回合 {String(section.retry.turn)}</h3>
-                        <p className={styles['turnPreview']}>{section.retry.preview || '（空用户输入）'}</p>
+                        <h3 className={styles['turnTitle']}>Turn {String(section.retry.turn)}</h3>
+                        <p className={styles['turnPreview']}>{section.retry.preview || '(empty user input)'}</p>
                       </div>
                       <button
                         type="button"
@@ -321,7 +321,7 @@ export function MessageEditTimelineView({
                         disabled={busy}
                         onClick={() => { void retry(section.retry.turn, cascade) }}
                       >
-                        {state.pending === 'retry' ? '正在重试…' : '重试此回合'}
+                        {state.pending === 'retry' ? 'Retrying…' : 'Retry this turn'}
                       </button>
                     </div>
                     <div className={styles['messageList']}>

@@ -173,7 +173,7 @@ function cloneUser(message: UserMessage, content: ContentBlock[] = structuredClo
 
 function replaceTextBlock(content: readonly ContentBlock[], blockIndex: number, text: string): ContentBlock[] {
   const block = content[blockIndex]
-  if (!isTextualBlock(block)) throw new Error('所选内容块不是可编辑文本。')
+  if (!isTextualBlock(block)) throw new Error('The selected content block is not editable text.')
   return content.map((candidate, index) => index === blockIndex
     ? { ...candidate, text } as ContentBlock
     : structuredClone(candidate))
@@ -279,15 +279,15 @@ function assistantReplacement(event: AssistantEvent, blockIndex: number, text: s
 function editPlan(operation: EditOperation, turns: readonly ClosedTurn[]): OperationPlan {
   const turnIndex = turns.findIndex(turn => operation.eventSeq > turn.startSeq && operation.eventSeq < turn.endSeq)
   const turn = turns[turnIndex]
-  if (turn === undefined) throw new Error('所选消息不属于已落定回合。')
+  if (turn === undefined) throw new Error('The selected message does not belong to a settled turn.')
   const event = turn.user?.seq === operation.eventSeq
     ? turn.user
     : turn.assistants.find(candidate => candidate.seq === operation.eventSeq)
-  if (event === undefined) throw new Error('所选消息不存在或不可编辑。')
+  if (event === undefined) throw new Error('The selected message does not exist or is not editable.')
 
   if (event.type === 'user/message') {
     const before = event.data.content[operation.blockIndex]
-    if (before?.type !== 'text') throw new Error('所选用户消息块不是文本。')
+    if (before?.type !== 'text') throw new Error('The selected user message block is not text.')
     const edited = cloneUser(event.data, replaceTextBlock(event.data.content, operation.blockIndex, operation.text))
     const later = operation.cascade === 'preserve' ? downstreamUsers(turns, turnIndex + 1) : []
     return {
@@ -307,11 +307,11 @@ function editPlan(operation: EditOperation, turns: readonly ClosedTurn[]): Opera
   }
 
   const before = event.data.message.content[operation.blockIndex]
-  if (!isTextualBlock(before)) throw new Error('所选助手消息块不是文本或思考。')
+  if (!isTextualBlock(before)) throw new Error('The selected assistant message block is not text or reasoning.')
   const blockKind: EditableBlockKind = before.type === 'reasoning'
     ? 'assistant.reasoning'
     : 'assistant.response'
-  if (turn.user === undefined) throw new Error('所选助手消息没有可重建的用户输入。')
+  if (turn.user === undefined) throw new Error('The selected assistant message has no user input to rebuild.')
   return {
     boundary: turn.startSeq - 1,
     version: pairVersionEffect(operation.sessionId, {
@@ -343,7 +343,7 @@ function retryPlan(
 ): OperationPlan {
   const turnIndex = turns.findIndex(turn => turn.turn === turnNumber)
   const turn = turns[turnIndex]
-  if (turn?.user === undefined) throw new Error('所选回合没有可重放的用户输入。')
+  if (turn?.user === undefined) throw new Error('The selected turn has no user input to replay.')
   return {
     boundary: turn.startSeq - 1,
     version: pairVersionEffect(sessionId, {
@@ -375,7 +375,7 @@ function rerollPlan(sessionId: string, turns: readonly ClosedTurn[]): OperationP
       queuedUsers: [cloneUser(turn.user.data)],
     }
   }
-  throw new Error('当前会话没有可重生成的已落定助手回复。')
+  throw new Error('The current conversation has no settled assistant reply to regenerate.')
 }
 
 function planOperation(operation: MessageEditOperation, events: readonly SessionEvent[]): OperationPlan {
@@ -395,7 +395,7 @@ function agentOptions(events: readonly SessionEvent[], fallback?: AgentOptions):
   const provider = config?.provider ?? fallback?.provider
   const model = config?.model ?? fallback?.model
   if (provider === undefined || provider.length === 0 || model === undefined || model.length === 0) {
-    throw new Error('无法从会话历史解析模型路由。')
+    throw new Error('Cannot resolve the model route from the session history.')
   }
   const maxTokens = config?.maxTokens ?? fallback?.maxTokens
   return {
@@ -431,7 +431,7 @@ function inheritedSeed(source: Session, boundary: number): SessionEvent[] {
   if (boundary === -1) return []
   const boundaryEvent = source.events[boundary]
   if (boundary < 0 || boundaryEvent === undefined || boundaryEvent.seq !== boundary) {
-    throw new Error('分支边界不是连续会话事件。')
+    throw new Error('The branch boundary is not a contiguous session event.')
   }
   return source.events.slice(0, boundary + 1)
 }
@@ -546,7 +546,7 @@ async function recoverOperation(inverses: OperationInverse[]): Promise<void> {
       failures.push(error)
     }
   }
-  if (failures.length > 0) throw new AggregateError(failures, '版本操作恢复失败。')
+  if (failures.length > 0) throw new AggregateError(failures, 'Version operation recovery failed.')
 }
 
 async function runOperation(ctx: Context, operation: MessageEditOperation): Promise<MessageEditOperationResult> {
@@ -574,7 +574,7 @@ async function runOperation(ctx: Context, operation: MessageEditOperation): Prom
       try {
         await recoverOperation(inverses)
       } catch (recoveryError: unknown) {
-        throw new AggregateError([error, recoveryError], '版本操作及其恢复均失败。')
+        throw new AggregateError([error, recoveryError], 'Both the version operation and its recovery failed.')
       }
       throw error
     }
@@ -591,7 +591,7 @@ function ownVersionEvent(
   ))
   if (ownEvents.length === 0) return undefined
   if (ownEvents.length > 1) {
-    throw new Error(`会话 ${header.id} 包含多个自身版本效果。`)
+    throw new Error(`Session ${header.id} contains multiple own-version effects.`)
   }
   const event = ownEvents[0]
   if (event === undefined) return undefined
@@ -599,19 +599,19 @@ function ownVersionEvent(
   if ('schemaVersion' in event.data) {
     const version = event.data
     if (version.schemaVersion !== MESSAGE_EDIT_VERSION_SCHEMA) {
-      throw new Error(`会话 ${header.id} 使用不支持的版本效果结构。`)
+      throw new Error(`Session ${header.id} uses an unsupported version-effect structure.`)
     }
     if (version.inverse.kind !== 'restore-version'
       || parent === undefined
       || version.inverse.sessionId !== parent) {
-      throw new Error(`会话 ${header.id} 的版本效果与逆不匹配。`)
+      throw new Error(`Session ${header.id} version effect and inverse do not match.`)
     }
     return { effect: version.effect, inverseSessionId: version.inverse.sessionId, time: event.time }
   }
 
   const legacy: LegacyMessageEditVersionEvent = event.data
   if (parent === undefined || legacy.sourceSessionId !== parent) {
-    throw new Error(`会话 ${header.id} 的旧版恢复目标与父版本不匹配。`)
+    throw new Error(`Session ${header.id} legacy restore target does not match the parent version.`)
   }
   return {
     effect: {
@@ -744,7 +744,7 @@ async function timeline(ctx: Context, sessionId: SessionId): Promise<MessageEdit
   const effectIds = new Set<string>()
   for (const version of versions) {
     if (version.effectId === undefined) continue
-    if (effectIds.has(version.effectId)) throw new Error(`版本效果 ${version.effectId} 重复。`)
+    if (effectIds.has(version.effectId)) throw new Error(`Version effect ${version.effectId} is duplicated.`)
     effectIds.add(version.effectId)
   }
 
@@ -753,8 +753,8 @@ async function timeline(ctx: Context, sessionId: SessionId): Promise<MessageEdit
   let undoCursor = versionsById.get(sessionId)
   while (undoCursor?.inverseSessionId !== undefined) {
     const inverseId = undoCursor.inverseSessionId
-    if (undoStack.includes(inverseId)) throw new Error('版本效果逆链包含循环。')
-    if (!versionsById.has(inverseId)) throw new Error(`恢复目标 ${inverseId} 不在可见版本树中。`)
+    if (undoStack.includes(inverseId)) throw new Error('The version-effect inverse chain contains a cycle.')
+    if (!versionsById.has(inverseId)) throw new Error(`Restore target ${inverseId} is not in the visible version tree.`)
     undoStack.push(inverseId)
     undoCursor = versionsById.get(inverseId)
   }
@@ -764,7 +764,7 @@ async function timeline(ctx: Context, sessionId: SessionId): Promise<MessageEdit
 
   const currentIndex = versions.findIndex(version => version.current)
   const currentLog = logs[currentIndex]
-  if (currentIndex < 0 || currentLog === undefined) throw new Error('当前版本不在版本树中。')
+  if (currentIndex < 0 || currentLog === undefined) throw new Error('The current version is not in the version tree.')
   const turns = closedTurns(currentLog)
   return {
     sessionId,
@@ -778,25 +778,25 @@ async function timeline(ctx: Context, sessionId: SessionId): Promise<MessageEdit
 
 function objectValue(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new TypeError('请求体必须是 JSON 对象。')
+    throw new TypeError('The request body must be a JSON object.')
   }
   return value as Record<string, unknown>
 }
 
 function sessionIdOf(value: unknown): SessionId {
-  if (typeof value !== 'string' || value.length === 0) throw new TypeError('sessionId 必须是非空字符串。')
+  if (typeof value !== 'string' || value.length === 0) throw new TypeError('sessionId must be a non-empty string.')
   return value as SessionId
 }
 
 function integerOf(value: unknown, name: string): number {
   if (!Number.isSafeInteger(value) || (value as number) < 0) {
-    throw new TypeError(`${name} 必须是非负安全整数。`)
+    throw new TypeError(`${name} must be a non-negative safe integer.`)
   }
   return value as number
 }
 
 function cascadeOf(value: unknown): CascadePolicy {
-  if (value !== 'truncate' && value !== 'preserve') throw new TypeError('cascade 必须是 truncate 或 preserve。')
+  if (value !== 'truncate' && value !== 'preserve') throw new TypeError('cascade must be truncate or preserve.')
   return value
 }
 
@@ -805,7 +805,7 @@ function decodeOperation(value: unknown): MessageEditOperation {
   const sessionId = sessionIdOf(record['sessionId'])
   switch (record['action']) {
     case 'edit':
-      if (typeof record['text'] !== 'string') throw new TypeError('text 必须是字符串。')
+      if (typeof record['text'] !== 'string') throw new TypeError('text must be a string.')
       return {
         action: 'edit',
         sessionId,
@@ -824,7 +824,7 @@ function decodeOperation(value: unknown): MessageEditOperation {
         cascade: cascadeOf(record['cascade']),
       }
     default:
-      throw new TypeError('action 必须是 edit、reroll 或 retry。')
+      throw new TypeError('action must be edit, reroll, or retry.')
   }
 }
 

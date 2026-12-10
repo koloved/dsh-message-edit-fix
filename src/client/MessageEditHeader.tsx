@@ -42,23 +42,23 @@ export function MessageEditHeader({
         <button
           type="button"
           className={styles['iconButton']}
-          aria-label="撤销当前版本效果"
-          title="撤销当前效果，保留更早效果"
+          aria-label="Undo current version effect"
+          title="Undo the current effect, keep earlier ones"
           disabled={undoSessionId === undefined || busy}
           onClick={() => { if (undoSessionId !== undefined) void openVersion(undoSessionId) }}
         >
           ←
         </button>
         <span className={styles['counter']}>
-          {versions.length === 0 ? '效果 —' : `效果 ${String(effectDepth)} 层 · ${String(versions.length)} 版`}
+          {versions.length === 0 ? 'Effects —' : `Effects ${String(effectDepth)} levels · ${String(versions.length)} versions`}
         </span>
         <button
           type="button"
           className={styles['iconButton']}
-          aria-label="重施加下一版本效果"
+          aria-label="Re-apply next version effect"
           title={timeline !== null && timeline.redoSessionIds.length > 1
-            ? `重施加最新效果（另有 ${String(timeline.redoSessionIds.length - 1)} 个分支）`
-            : '重施加下一效果'}
+            ? `Re-apply latest effect (plus ${String(timeline.redoSessionIds.length - 1)} more branches)`
+            : 'Re-apply next effect'}
           disabled={redoSessionId === undefined || busy}
           onClick={() => { if (redoSessionId !== undefined) void openVersion(redoSessionId) }}
         >
@@ -70,7 +70,7 @@ export function MessageEditHeader({
           disabled={busy || state.timeline === null}
           onClick={() => { void reroll() }}
         >
-          {state.pending === 'reroll' ? '正在重生成…' : '重生成'}
+          {state.pending === 'reroll' ? 'Regenerating…' : 'Regenerate'}
         </button>
       </div>
     </>
