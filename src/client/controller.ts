@@ -6,7 +6,6 @@ import type {
   ObservableSnapshot,
   SessionFace,
   SessionId,
-  SessionListState,
   SnapshotStore,
 } from '@deepseek-ai/dsh-client-runtime/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-runtime/client'
@@ -176,37 +175,23 @@ async function responseValue(response: Response): Promise<unknown> {
 }
 
 function conversationRevision(snapshot: ConversationSnapshot): string {
-  const turnEnds = [...snapshot.turnEnds.entries()]
-    .map(([turn, seq]) => `${String(turn)}:${String(seq)}`)
-    .join(',')
-  return [snapshot.openState, snapshot.removed, snapshot.hasMore, turnEnds].join('|')
+  return [
+    snapshot.openState,
+    snapshot.removed,
+    snapshot.hasMore,
+    snapshot.running,
+    snapshot.blank,
+    snapshot.awaitingFirstTurn,
+    snapshot.promptAttempted,
+    snapshot.lastAgentError ?? '',
+  ].join('|')
 }
 
-function lineageRevision(snapshot: SessionListState, sessionId: SessionId): string {
-  let root = sessionId
-  const ancestorIds = new Set<SessionId>()
-  while (!ancestorIds.has(root)) {
-    ancestorIds.add(root)
-    const parent = snapshot.byId[root]?.parentId
-    if (parent === undefined || snapshot.byId[parent] === undefined) break
-    root = parent
-  }
-
-  const connected: string[] = []
-  for (const rawId of Object.keys(snapshot.byId).sort()) {
-    const id = rawId as SessionId
-    const seen = new Set<SessionId>()
-    let cursor: SessionId | undefined = id
-    while (cursor !== undefined && !seen.has(cursor)) {
-      if (cursor === root) {
-        connected.push(`${id}>${snapshot.byId[id]?.parentId ?? ''}`)
-        break
-      }
-      seen.add(cursor)
-      cursor = snapshot.byId[cursor]?.parentId
-    }
-  }
-  return connected.join('|')
+let mainViewReference: { sessionId: SessionId; release(): void } | undefined
+function releaseMainView(): void {
+  const reference = mainViewReference
+  mainViewReference = undefined
+  reference?.release()
 }
 
 /** One stable controller is shared by all entries mounted for the same session. */
@@ -225,7 +210,7 @@ export class MessageEditController {
   private sessionSource: SessionFace | undefined
   private sessionSourceDispose: (() => void) | undefined
   private sessionRevision: string | undefined
-  private listRevision = ''
+  private rebindTimer: ReturnType<typeof setTimeout> | undefined
   private refreshScheduled = false
   private refreshTimer: ReturnType<typeof setTimeout> | undefined
   private observing = false
@@ -293,6 +278,10 @@ export class MessageEditController {
       this.refreshTimer = undefined
       this.refreshScheduled = false
     }
+    if (this.rebindTimer !== undefined) {
+      clearTimeout(this.rebindTimer)
+      this.rebindTimer = undefined
+    }
     this.abort?.abort()
     this.abort = null
     void this.disposeObservation?.()
@@ -310,19 +299,14 @@ export class MessageEditController {
   /** Bind to replaceable value sources instead of retaining a Session object. */
   private observeDependencies(): () => void {
     this.observing = true
-    this.listRevision = lineageRevision(this.sessions.list.getSnapshot(), this.sessionId)
     this.bindSessionSource()
-    const disposeList = this.sessions.list.subscribe(() => {
-      const rebound = this.bindSessionSource()
-      const nextRevision = lineageRevision(this.sessions.list.getSnapshot(), this.sessionId)
-      if (nextRevision === this.listRevision && !rebound) return
-      this.listRevision = nextRevision
-      this.invalidate()
-    })
     return () => {
       this.observing = false
       this.generation += 1
-      disposeList()
+      if (this.rebindTimer !== undefined) {
+        clearTimeout(this.rebindTimer)
+        this.rebindTimer = undefined
+      }
       this.sessionSourceDispose?.()
       this.sessionSourceDispose = undefined
       this.sessionSource = undefined
@@ -339,11 +323,18 @@ export class MessageEditController {
     this.sessionRevision = source === undefined ? undefined : conversationRevision(source.getSnapshot())
     this.sessionSourceDispose = source?.subscribe(() => {
       if (this.sessionSource !== source) return
+      this.bindSessionSource()
       const revision = conversationRevision(source.getSnapshot())
       if (revision === this.sessionRevision) return
       this.sessionRevision = revision
       this.invalidate()
     })
+    if (source === undefined && this.observing && this.rebindTimer === undefined) {
+      this.rebindTimer = setTimeout(() => {
+        this.rebindTimer = undefined
+        if (this.observing && !this.disposed) this.bindSessionSource()
+      }, 500)
+    }
     return true
   }
 
@@ -373,6 +364,7 @@ export class MessageEditController {
   async load(): Promise<void> {
     if (this.disposed) return
     if (this.inflight !== null) return this.inflight
+    this.bindSessionSource()
     const generation = ++this.generation
     this.abort?.abort()
     const abort = new AbortController()
@@ -455,30 +447,39 @@ export class MessageEditController {
     }
   }
 
-  /** Session-list publication is the reactive dependency for navigation. */
+  /** The Host publishes the child before the POST resolves; open it directly. */
   private openWhenListed(sessionId: SessionId): Promise<void> {
-    if (this.sessions.list.getSnapshot().byId[sessionId] !== undefined) {
-      this.sessions.open(sessionId)
-      return Promise.resolve()
+    this.openMain(sessionId)
+    return Promise.resolve()
+  }
+
+  private openMain(sessionId: SessionId): void {
+    if (this.disposed) return
+    const workspace = this.ctx.get('uiWorkspace') as { openSession?: (target: SessionId) => void } | undefined
+    if (typeof workspace?.openSession === 'function') {
+      releaseMainView()
+      workspace.openSession(sessionId)
+      return
     }
-    return new Promise((resolve) => {
-      let settled = false
-      let dispose = (): void => {}
-      const finish = (open: boolean): void => {
-        if (settled) return
-        settled = true
-        dispose()
-        this.navigationWaits.delete(cancel)
-        if (open) this.sessions.open(sessionId)
-        resolve()
-      }
-      const cancel = (): void => { finish(false) }
-      this.navigationWaits.add(cancel)
-      dispose = this.sessions.list.subscribe(() => {
-        if (this.sessions.list.getSnapshot().byId[sessionId] === undefined) return
-        finish(true)
-      })
-      if (this.sessions.list.getSnapshot().byId[sessionId] !== undefined) finish(true)
-    })
+    const sessions = this.sessions as unknown as {
+      open?: (id: SessionId) => void
+      retain?: (id: SessionId, options: { source: string }) => { sessionId: SessionId; release(): void }
+    }
+    if (typeof sessions.open === 'function') {
+      sessions.open(sessionId)
+      return
+    }
+    if (mainViewReference?.sessionId === sessionId) return
+    let reference: { sessionId: SessionId; release(): void } | undefined
+    try {
+      reference = sessions.retain?.(sessionId, { source: 'controllerOperation' })
+    } catch {
+      return
+    }
+    if (reference === undefined) return
+    const previous = mainViewReference
+    mainViewReference = reference
+    previous?.release()
+    this.ctx.layout?.selectPanel(null)
   }
 }

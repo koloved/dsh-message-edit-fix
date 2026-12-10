@@ -155,12 +155,15 @@ window.__ModuleLoader__.load({
 			throw new Error(typeof error === "string" ? error : `请求失败：HTTP ${String(response.status)}`);
 		}
 		function conversationRevision(snapshot) {
-			const turnEnds = [...snapshot.turnEnds.entries()].map(([turn, seq]) => `${String(turn)}:${String(seq)}`).join(",");
 			return [
 				snapshot.openState,
 				snapshot.removed,
 				snapshot.hasMore,
-				turnEnds
+				snapshot.running,
+				snapshot.blank,
+				snapshot.awaitingFirstTurn,
+				snapshot.promptAttempted,
+				snapshot.lastAgentError ?? ""
 			].join("|");
 		}
 		function lineageRevision(snapshot, sessionId) {
@@ -205,6 +208,7 @@ window.__ModuleLoader__.load({
 			sessionSourceDispose;
 			sessionRevision;
 			listRevision = "";
+			rebindTimer;
 			refreshScheduled = false;
 			refreshTimer;
 			observing = false;
@@ -268,6 +272,10 @@ window.__ModuleLoader__.load({
 					this.refreshTimer = void 0;
 					this.refreshScheduled = false;
 				}
+				if (this.rebindTimer !== void 0) {
+					clearTimeout(this.rebindTimer);
+					this.rebindTimer = void 0;
+				}
 				this.abort?.abort();
 				this.abort = null;
 				this.disposeObservation?.();
@@ -283,19 +291,14 @@ window.__ModuleLoader__.load({
 			/** Bind to replaceable value sources instead of retaining a Session object. */
 			observeDependencies() {
 				this.observing = true;
-				this.listRevision = lineageRevision(this.sessions.list.getSnapshot(), this.sessionId);
 				this.bindSessionSource();
-				const disposeList = this.sessions.list.subscribe(() => {
-					const rebound = this.bindSessionSource();
-					const nextRevision = lineageRevision(this.sessions.list.getSnapshot(), this.sessionId);
-					if (nextRevision === this.listRevision && !rebound) return;
-					this.listRevision = nextRevision;
-					this.invalidate();
-				});
 				return () => {
 					this.observing = false;
 					this.generation += 1;
-					disposeList();
+					if (this.rebindTimer !== void 0) {
+						clearTimeout(this.rebindTimer);
+						this.rebindTimer = void 0;
+					}
 					this.sessionSourceDispose?.();
 					this.sessionSourceDispose = void 0;
 					this.sessionSource = void 0;
@@ -311,11 +314,18 @@ window.__ModuleLoader__.load({
 				this.sessionRevision = source === void 0 ? void 0 : conversationRevision(source.getSnapshot());
 				this.sessionSourceDispose = source?.subscribe(() => {
 					if (this.sessionSource !== source) return;
+					this.bindSessionSource();
 					const revision = conversationRevision(source.getSnapshot());
 					if (revision === this.sessionRevision) return;
 					this.sessionRevision = revision;
 					this.invalidate();
 				});
+				if (source === void 0 && this.observing && this.rebindTimer === void 0) {
+					this.rebindTimer = setTimeout(() => {
+						this.rebindTimer = void 0;
+						if (this.observing && !this.disposed) this.bindSessionSource();
+					}, 500);
+				}
 				return true;
 			}
 			invalidate() {
@@ -342,6 +352,7 @@ window.__ModuleLoader__.load({
 			async load() {
 				if (this.disposed) return;
 				if (this.inflight !== null) return this.inflight;
+				this.bindSessionSource();
 				const generation = ++this.generation;
 				this.abort?.abort();
 				const abort = new AbortController();
@@ -429,11 +440,14 @@ window.__ModuleLoader__.load({
 					workspace.openSession(sessionId);
 					return;
 				}
+				if (typeof this.sessions.open === "function") {
+					this.sessions.open(sessionId);
+					return;
+				}
 				if (mainViewReference?.sessionId === sessionId) return;
-				if (this.sessions.list.getSnapshot().byId[sessionId] === void 0) return;
 				let reference;
 				try {
-					reference = this.sessions.retain(sessionId, { source: "mainView" });
+					reference = this.sessions.retain(sessionId, { source: "controllerOperation" });
 				} catch (error) {
 					return;
 				}
@@ -442,33 +456,10 @@ window.__ModuleLoader__.load({
 				previous?.release();
 				this.ctx.layout?.selectPanel(null);
 			}
-			/** Session-list publication is the reactive dependency for navigation. */
+			/** The Host publishes the child before the POST resolves; open it directly. */
 			openWhenListed(sessionId) {
-				if (this.sessions.list.getSnapshot().byId[sessionId] !== void 0) {
-					this.openMain(sessionId);
-					return Promise.resolve();
-				}
-				return new Promise((resolve) => {
-					let settled = false;
-					let dispose = () => {};
-					const finish = (open) => {
-						if (settled) return;
-						settled = true;
-						dispose();
-						this.navigationWaits.delete(cancel);
-						if (open) this.openMain(sessionId);
-						resolve();
-					};
-					const cancel = () => {
-						finish(false);
-					};
-					this.navigationWaits.add(cancel);
-					dispose = this.sessions.list.subscribe(() => {
-						if (this.sessions.list.getSnapshot().byId[sessionId] === void 0) return;
-						finish(true);
-					});
-					if (this.sessions.list.getSnapshot().byId[sessionId] !== void 0) finish(true);
-				});
+				this.openMain(sessionId);
+				return Promise.resolve();
 			}
 		};
 		//#endregion
