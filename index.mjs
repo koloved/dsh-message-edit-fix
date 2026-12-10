@@ -6,12 +6,13 @@ const MESSAGE_EDIT_VIEW_ORDER = 15;
 /** Current durable event schema for structurally paired version effects. */
 const MESSAGE_EDIT_VERSION_SCHEMA = 2;
 /**
- * Version branches are archived by default so they do not show up in the
- * session list — what the user wants is "one conversation + switchable
- * versions", not a same-named session added to the sidebar on every edit.
- * Set to false to restore "every branch is its own session".
+ * Version branches stay in the session list by default: after an edit or
+ * retry the user should see the new version beside the original instead of
+ * being bounced into a branch that then vanishes from the sidebar. Set to
+ * true to archive version branches so the sidebar keeps showing "one
+ * conversation + switchable versions" with no extra rows.
  */
-const PARK_VERSION_BRANCHES = true;
+const PARK_VERSION_BRANCHES = false;
 //#endregion
 //#region src/index.ts
 /** Stable Cordis plugin name. */
